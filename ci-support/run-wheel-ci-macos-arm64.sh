@@ -112,7 +112,7 @@ echo "==> Building and testing wheels with cibuildwheel"
     CIBW_BEFORE_BUILD="bash {project}/ci-support/cibw-before-build.sh" \
     CIBW_ENVIRONMENT_MACOS="CMOR_DEPS_PREFIX=${CMOR_DEPS_PREFIX} CMOR_UDUNITS2_XML=${CMOR_DEPS_PREFIX}/share/cmor/udunits2.xml MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET} LDFLAGS='-Wl,-headerpad_max_install_names'" \
     CIBW_REPAIR_WHEEL_COMMAND_MACOS="DYLD_FALLBACK_LIBRARY_PATH=${CMOR_DEPS_PREFIX}/lib delocate-wheel --require-archs {delocate_archs} -w {dest_dir} -v {wheel}" \
-    CIBW_TEST_REQUIRES="numpy typing-extensions netcdf4 pyfive hdf5plugin" \
+    CIBW_TEST_REQUIRES="numpy typing-extensions netcdf4 pyfive fsspec" \
     CIBW_TEST_COMMAND="CMOR_WHEEL_ALREADY_INSTALLED=1 CMOR_TEST_DEPS_ALREADY_INSTALLED=1 bash {project}/ci-support/test-wheel.sh" \
     WHEEL_DIR="${WHEEL_DIR}" \
     "${MAMBA_BIN}" run -n "${RUNNER_ENV_NAME}" python -m cibuildwheel --platform macos --output-dir "${WHEEL_DIR}"
