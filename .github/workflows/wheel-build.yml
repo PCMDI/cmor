@@ -24,7 +24,7 @@ jobs:
           - RUNNER_OS: "ubuntu-24.04"
             CIBW_ARCHS: "x86_64"
             MACOSX_DEPLOYMENT_TARGET: ""
-          - RUNNER_OS: "macos-14"
+          - RUNNER_OS: "macos-15"
             CIBW_ARCHS: "arm64"
             MACOSX_DEPLOYMENT_TARGET: "11.0"
           - RUNNER_OS: "macos-15-intel"
