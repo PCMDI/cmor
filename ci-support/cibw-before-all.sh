@@ -369,7 +369,49 @@ install_macos_build_deps() {
         exit 1
     fi
 
+    restrict_macos_executable_path_rpaths
     ensure_staged_udunits_xml_in_prefix
+}
+
+# Some conda-forge dylibs (e.g. HDF4's libdf/libmfhdf) carry
+# @executable_path/../lib and @executable_path/ rpaths ahead of @loader_path/.
+# delocate-wheel does not apply --executable-path when walking dependencies of
+# dependencies, so it resolves those rpaths against the build venv's Python,
+# finds nothing, and falls back to /usr/local/lib. On Intel runners (Homebrew
+# in /usr/local) that picks up Homebrew's libjpeg alongside conda's, and
+# delocate fails with "Already planning to copy library with same basename".
+# Rewrite each @executable_path rpath to the equivalent @loader_path rpath so
+# the search stays inside the conda prefix.
+restrict_macos_executable_path_rpaths() {
+    local lib_path
+    local rpath
+    local new_rpath
+    local existing_rpaths
+    local modified
+
+    shopt -s nullglob
+    for lib_path in "${CMOR_DEPS_PREFIX}"/lib/*.dylib; do
+        [ -L "${lib_path}" ] && continue
+        existing_rpaths=$(otool -l "${lib_path}" 2>/dev/null \
+            | awk '/cmd LC_RPATH/ {getline; getline; print $2}')
+        modified=0
+        while IFS= read -r rpath; do
+            [ -z "${rpath}" ] && continue
+            new_rpath="@loader_path${rpath#@executable_path}"
+            if printf '%s\n' "${existing_rpaths}" | grep -qxF "${new_rpath}"; then
+                # Equivalent @loader_path rpath already present; drop the duplicate.
+                install_name_tool -delete_rpath "${rpath}" "${lib_path}" 2>/dev/null
+            else
+                install_name_tool -rpath "${rpath}" "${new_rpath}" "${lib_path}" 2>/dev/null
+                existing_rpaths="${existing_rpaths}"$'\n'"${new_rpath}"
+            fi
+            modified=1
+        done < <(printf '%s\n' "${existing_rpaths}" | grep '^@executable_path' || true)
+        if [ "${modified}" -eq 1 ]; then
+            codesign --force --sign - "${lib_path}" >/dev/null 2>&1 || true
+        fi
+    done
+    shopt -u nullglob
 }
 
 case "$(uname -s)" in
