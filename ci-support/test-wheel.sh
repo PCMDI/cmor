@@ -225,6 +225,7 @@ wheel_python_tests=(
     "Test/test_cmor_variable_attr_comment.py"
     "Test/test_cmor_cv_string_too_long.py"
     "Test/test_cmor_store_with_time1.py"
+	"Test/test_cmor_filename_timestamp_from_interval.py"
     "Test/test_python_CMIP6_CV_sub_experimentnotset.py"
     "Test/test_python_CMIP6_CV_sub_experimentbad.py"
     "Test/test_python_CMIP6_CV_furtherinfourl.py"

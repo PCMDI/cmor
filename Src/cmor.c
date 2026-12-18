@@ -6780,12 +6780,14 @@ int cmor_build_outname(int var_id, char *outname ) {
         /*      need to figure out the frequency                                */
         /* -------------------------------------------------------------------- */
         int frequency_code;
+        double frequency_interval;
         char frequency[CMOR_MAX_STRING];
         char start_string[CMOR_MAX_STRING];
         char end_string[CMOR_MAX_STRING];
         int start_seconds, end_seconds, start_minutes, end_minutes;
 
         strncpy(frequency, cmor_vars[var_id].frequency, CMOR_MAX_STRING);
+        frequency_interval = time_axis->approx_interval;
 
         if (time_axis_def->climatology == 1 
             && cmor_has_cur_dataset_attribute(GLOBAL_IS_CMIP7) == 0) {
@@ -6807,7 +6809,23 @@ int cmor_build_outname(int var_id, char *outname ) {
         } else if (strstr(frequency, "fx") != NULL) {
             frequency_code = 99;
         } else {
-            frequency_code = 0;
+            // If the frequency name is unknown then use the interval
+            // to determine the timestamp format
+            if (!isfinite(frequency_interval) || frequency_interval < 0.0) {
+                frequency_code = 0;  // invalid interval
+            } else if (frequency_interval >= 365.0) {
+                frequency_code = 1;  // yearly
+            } else if (frequency_interval >= 30.0) {
+                frequency_code = 2;  // monthly
+            } else if (frequency_interval >= 1.0) {
+                frequency_code = 3;  // daily
+            } else if (frequency_interval >= 1.0 / 24.0) {
+                frequency_code = 4;  // hourly
+            } else if (frequency_interval > 0.0)  {
+                frequency_code = 5;  // subhourly
+            } else {
+                frequency_code = 99; // fixed
+            }
         }
 
         switch (frequency_code) {
