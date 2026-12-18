@@ -10,6 +10,11 @@
 
 #define NUM_ARRAY_ELEMENTS(arr) (sizeof arr / sizeof arr[0])
 
+/* Grid dimensions used by run_test(); bs550aer is written on all three. */
+#define NLAT 2
+#define NLON 4
+#define NLEV 4
+
 
 static void fillf(float *out, size_t nelems, double start, double step)
 {
@@ -31,7 +36,9 @@ int test_bs550aer(const int *axes_ids, int num_axes, int zfactor_id, double base
 {
     double time, time_bnds[2];
     int var_id;
-    float values[8], miss = 1.e20f;
+    /* One time step of bs550aer (lat x lon x alev). The ps zfactor
+     * (lat x lon) reuses the first NLAT * NLON values. */
+    float values[NLAT * NLON * NLEV], miss = 1.e20f;
     char positive = '\0';
     int i, singleton_id;
     int scatangle_found = 0;
@@ -73,14 +80,14 @@ int test_bs550aer(const int *axes_ids, int num_axes, int zfactor_id, double base
 static void run_test()
 {
     const int UNLIMITED = 0;
-    double lon[] = { 0., 90., 180., 270. };
-    double lat[] = { -45., 45. };
-    double lon_bnds[] = { -45., 45, 135., 225., 315. };
-    double lat_bnds[] = { -90., 0, 90. };
-    double alev[] = {0.996149986982346, 0.982649981975555, 
-                     0.958955590856714, 0.92764596935028};
-    double alev_bnds[] = {1, 0.992299973964691, 0.97299998998642,
-                          0.944911191727007, 0.910380746973552};
+    double lon[NLON] = { 0., 90., 180., 270. };
+    double lat[NLAT] = { -45., 45. };
+    double lon_bnds[NLON + 1] = { -45., 45, 135., 225., 315. };
+    double lat_bnds[NLAT + 1] = { -90., 0, 90. };
+    double alev[NLEV] = {0.996149986982346, 0.982649981975555,
+                         0.958955590856714, 0.92764596935028};
+    double alev_bnds[NLEV + 1] = {1, 0.992299973964691, 0.97299998998642,
+                                  0.944911191727007, 0.910380746973552};
     double scalar;
     int nlon, nlat, nlev;
     int zfactor_id;
@@ -209,7 +216,16 @@ int main(int argc, char **argv)
 
     run_test();
 
-    cmor_close();
+    /* CMOR reports some failures (e.g. NaNs in the data) only through its
+     * error counter, which cmor_close() resets, so check it first. */
+    if (cmor_nerrors != 0) {
+        fprintf(stderr, "failed: CMOR reported %d error(s)\n", cmor_nerrors);
+        cmor_close();
+        exit(1);
+    }
+
+    if (cmor_close() != 0)
+        fail("cmor_close()");
     printf("All Tests done.\n");
 
     return 0;
