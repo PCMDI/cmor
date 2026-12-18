@@ -94,16 +94,25 @@ if [ "${CMOR_TEST_DEPS_ALREADY_INSTALLED:-0}" != "1" ]; then
     python -m pip install \
         typing-extensions \
         netcdf4 \
-        pyfive \
-        hdf5plugin
+        pyfive
+fi
+
+# hdf5plugin is only needed for the HDF5 filter plugins it bundles (e.g. zstd),
+# which netCDF-C loads through HDF5_PLUGIN_PATH. Install it without its h5py
+# dependency: h5py does not publish wheels for every Python version we test
+# (e.g. 3.15), and building it from source fails against the old system HDF5.
+if [ "${CMOR_HDF5PLUGIN_ALREADY_INSTALLED:-0}" != "1" ]; then
+    python -m pip install --no-deps hdf5plugin
 fi
 
 if [ "${CMOR_WHEEL_ALREADY_INSTALLED:-0}" != "1" ]; then
     python -m pip install --no-deps "${WHEEL_DIR}"/*.whl
 fi
 
+# Locate the plugin directory without importing hdf5plugin, since importing it
+# requires h5py.
 export HDF5_PLUGIN_PATH
-HDF5_PLUGIN_PATH="$(python -c 'import hdf5plugin; print(hdf5plugin.PLUGINS_PATH)')"
+HDF5_PLUGIN_PATH="$(python -c 'import importlib.util, os; spec = importlib.util.find_spec("hdf5plugin"); print(os.path.join(spec.submodule_search_locations[0], "plugins"))')"
 
 CMOR_REPO_ROOT="${ROOT_DIR}" python - <<'PY'
 import os
@@ -111,7 +120,6 @@ import pathlib
 import tempfile
 
 import cmor
-import hdf5plugin
 import netCDF4
 import pyfive
 
@@ -121,7 +129,9 @@ assert "site-packages" in str(cmor_path), cmor_path
 xml_path = os.environ.get("UDUNITS2_XML_PATH")
 assert xml_path, "UDUNITS2_XML_PATH was not set"
 assert pathlib.Path(xml_path).is_file(), xml_path
-assert os.environ.get("HDF5_PLUGIN_PATH") == hdf5plugin.PLUGINS_PATH
+plugin_path = pathlib.Path(os.environ["HDF5_PLUGIN_PATH"])
+assert plugin_path.is_dir(), plugin_path
+assert any(plugin_path.glob("libh5zstd.*")), f"zstd filter plugin not found in {plugin_path}"
 
 repo_root = pathlib.Path(os.environ["CMOR_REPO_ROOT"])
 tables_path = repo_root / "cmip6-cmor-tables" / "Tables"
